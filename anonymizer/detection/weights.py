@@ -1,8 +1,5 @@
 from pathlib import Path
 
-from google_drive_downloader import GoogleDriveDownloader as gdd
-
-
 WEIGHTS_GDRIVE_IDS = {
     '1.0.0': {
         'face': '1CwChAYxJo3mON6rcvXsl82FMSKj82vxF',
@@ -23,9 +20,9 @@ def _download_single_model_weights(download_directory, kind, version):
     weights_path = get_weights_path(base_path=download_directory, kind=kind, version=version)
     if Path(weights_path).exists():
         return
-
-    print(f'Downloading {kind} weights to {weights_path}')
-    gdd.download_file_from_google_drive(file_id=file_id, dest_path=weights_path, unzip=False)
+    
+    print("Automatic download from google has been disable, go to gitlab artifact to download the weights")
+    raise FileExistsError
 
 
 def download_weights(download_directory, version='1.0.0'):
