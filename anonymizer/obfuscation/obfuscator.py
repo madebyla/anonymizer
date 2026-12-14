@@ -10,7 +10,8 @@ from anonymizer.obfuscation.helpers import kernel_initializer, bilinear_filter, 
 
 class Obfuscator:
     """ This class is used to blur box regions within an image with gaussian blurring. """
-    def __init__(self, kernel_size=21, sigma=2, channels=3, box_kernel_size=9, smooth_boxes=True):
+    def __init__(self, kernel_size=21, sigma=2, channels=3, box_kernel_size=9, smooth_boxes=True,
+                 blur_method='gaussian', pixel_size_ratio=0.1):
         """
         :param kernel_size: Size of the blurring kernel.
         :param sigma: standard deviation of the blurring kernel. Higher values lead to sharper edges, less blurring.
@@ -20,6 +21,9 @@ class Obfuscator:
             operation is applied on the bounding box mask to create smooth transitions from blurred to normal image at
             the bounding box borders.
         :param smooth_boxes: Flag defining if bounding box masks borders should be smoothed.
+        :param blur_method: The method to use for blurring. Can be either "gaussian" or "pixelate".
+        :param pixel_size_ratio: The ratio of the pixel size to the largest dimension of the bounding box.
+            A higher value results in a larger pixel size and more anonymization.
         """
         # Kernel must be uneven because of a simplified padding scheme
         assert kernel_size % 2 == 1
@@ -29,6 +33,8 @@ class Obfuscator:
         self.sigma = sigma
         self.channels = channels
         self.smooth_boxes = smooth_boxes
+        self.blur_method = blur_method
+        self.pixel_size_ratio = pixel_size_ratio
 
         # create internal kernels (3D kernels with the channels in the last dimension)
         kernel = self._gaussian_kernel(kernel_size=self.kernel_size, sigma=self.sigma)  # kernel for blurring
@@ -70,6 +76,7 @@ class Obfuscator:
         with tf.variable_scope('gaussian_blurring'):
             image = tf.placeholder(dtype=tf.float32, shape=[None, None, None, self.channels], name='x_input')
             mask = tf.placeholder(dtype=tf.float32, shape=[None, None, None, 1], name='x_input')
+            bboxes = tf.placeholder(dtype=tf.int32, shape=[None, 4], name='x_input')
 
             # ---- mean smoothing
             if self.smooth_boxes:
@@ -85,18 +92,65 @@ class Obfuscator:
                 smoothed_mask = mask
 
             # ---- blurring the initial image
-            W_blur = tf.get_variable(name='gaussian_kernels',
-                                     shape=[self.kernels.shape[0], self.kernels.shape[1], self.kernels.shape[2], 1],
-                                     dtype=tf.float32,
-                                     initializer=kernel_initializer(kernels=self.kernels),
-                                     trainable=False, validate_shape=True)
+            if self.blur_method == 'gaussian':
+                W_blur = tf.get_variable(name='gaussian_kernels',
+                                         shape=[self.kernels.shape[0], self.kernels.shape[1], self.kernels.shape[2], 1],
+                                         dtype=tf.float32,
+                                         initializer=kernel_initializer(kernels=self.kernels),
+                                         trainable=False, validate_shape=True)
 
-            # Use reflection padding in conjunction with convolutions without padding (no border effects)
-            pad = int((self.kernel_size - 1) / 2)
-            paddings = np.array([[0, 0], [pad, pad], [pad, pad], [0, 0]])
-            img = tf.pad(image, paddings=paddings, mode='REFLECT')
-            blurred_image = tf.nn.depthwise_conv2d_native(input=img, filter=W_blur, strides=[1, 1, 1, 1],
-                                                          padding='VALID', data_format='NHWC', name='conv_spatial')
+                # Use reflection padding in conjunction with convolutions without padding (no border effects)
+                pad = int((self.kernel_size - 1) / 2)
+                paddings = np.array([[0, 0], [pad, pad], [pad, pad], [0, 0]])
+                img = tf.pad(image, paddings=paddings, mode='REFLECT')
+                blurred_image = tf.nn.depthwise_conv2d_native(input=img, filter=W_blur, strides=[1, 1, 1, 1],
+                                                              padding='VALID', data_format='NHWC', name='conv_spatial')
+            elif self.blur_method == 'pixelate':
+                orig_shape = tf.shape(image)[1:3]  # full image height/width
+
+                def pixelate_box(box):
+                    # Unpack bbox coordinates
+                    x_min, y_min, x_max, y_max = tf.unstack(box)
+
+                    # BBox size
+                    bbox_height = y_max - y_min
+                    bbox_width = x_max - x_min
+
+                    # Compute block size (per bbox)
+                    block_size = tf.maximum(
+                        8,
+                        tf.cast(tf.round(tf.cast(tf.minimum(bbox_height, bbox_width), tf.float32) *
+                                         self.pixel_size_ratio), tf.int32))
+
+                    # Reduced shape for downsampling
+                    reduced_shape = tf.maximum([bbox_height // block_size, bbox_width // block_size], 1)
+
+                    # Crop ROI
+                    roi = image[:, y_min:y_max, x_min:x_max, :]
+
+                    # Downsample -> upsample (pixelation)
+                    down = tf.image.resize(roi, reduced_shape, method=tf.image.ResizeMethod.NEAREST_NEIGHBOR)
+                    up = tf.image.resize(down, [bbox_height, bbox_width], method=tf.image.ResizeMethod.NEAREST_NEIGHBOR)
+
+                    # Pad to full image shape
+                    mask_patch = tf.image.pad_to_bounding_box(up, y_min, x_min, orig_shape[0], orig_shape[1])
+                    mask_bin = tf.image.pad_to_bounding_box(tf.ones_like(up[:, :, :, 0:1]), y_min, x_min,
+                                                            orig_shape[0], orig_shape[1])
+
+                    return mask_patch, mask_bin
+
+                # Apply pixelation to all boxes using tf.map_fn
+                patches, patch_masks = tf.map_fn(pixelate_box, bboxes, dtype=(tf.float32, tf.float32),
+                                                 back_prop=False)
+
+                # Merge all patches into final blurred image
+                merged_patch = tf.reduce_sum(patches, axis=0)
+                merged_mask = tf.reduce_max(patch_masks, axis=0)
+
+                # Blend original image with pixelated regions
+                blurred_image = image * (1 - merged_mask) + merged_patch * merged_mask
+            else:
+                raise ValueError("Invalid blur method. Choose either 'gaussian' or 'pixelate'.")
 
             # Combination of the blurred image and the original image with a bounding box mask
             anonymized_image = image * (1-smoothed_mask) + blurred_image * smoothed_mask
@@ -104,6 +158,7 @@ class Obfuscator:
             # store internal variables
             self.image = image
             self.mask = mask
+            self.bboxes = bboxes
             self.anonymized_image = anonymized_image
 
     def _get_all_masks(self, bboxes, images):
@@ -155,7 +210,8 @@ class Obfuscator:
         bbox_masks = self._get_all_masks(bboxes=bboxes, images=images)
 
         anonymized_image = self.sess.run(fetches=self.anonymized_image,
-                                         feed_dict={self.image: images, self.mask: bbox_masks})
+                                         feed_dict={self.image: images, self.mask: bbox_masks,
+                                                    self.bboxes: bboxes[0]})
         return anonymized_image
 
     def obfuscate(self, image, boxes):

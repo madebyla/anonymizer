@@ -32,6 +32,23 @@ fish-eye or other extreme camera configurations.
 ![Face Example Anonymized](images/coco01_anonymized.jpg?raw=true "Title")
 
 
+## Changelog of this fork
+
+#### Added
+- Per-bounding-box pixelation for anonymization (`--blur-method pixelate`, now the default). Each box is pixelated
+  proportionally to its size using `tf.map_fn`, so multiple boxes per image are processed independently.
+
+#### Changed
+- Adapted the code to TensorFlow 2 via `tensorflow.compat.v1`.
+- `anonymize.py` moved to the root of the repository.
+- `--obfuscation-kernel` renamed `--gaussian-kernel`.
+- Weights are no longer downloaded automatically (see [Weights](#weights)).
+
+#### Known limitations
+- A per-bounding-box Gaussian blur, analogous to the pixelation method, is not implemented yet.
+- Pixelation is applied to images one at a time (batch size 1).
+
+
 ## Installation
 
 To install the anonymizer just clone this repository, create a new python3 environment (tested with TensorFlow 2.20 through `tensorflow.compat.v1`) and install the dependencies.  
@@ -102,13 +119,22 @@ the parameter `image-extensions` can be used. Example:
 PYTHONPATH=$PYTHONPATH:. python anonymize.py --input /path/to/input_folder --image-output /path/to/output_folder --weights /path/to/store/weights --image-extensions=jpg,tiff
 ```
 
-The parameters for the blurring can be changed as well. For this the parameter `obfuscation-kernel` is used.
+The default blurring method is a pixelation proportional to the bounding box size. Its parameter is
+`pixel-size-ratio`: the ratio of the pixel size to the bounding box size. A higher value results in a larger pixel
+size and more anonymization. Example:
+
+```bash
+PYTHONPATH=$PYTHONPATH:. python anonymize.py --input /path/to/input_folder --image-output /path/to/output_folder --weights /path/to/store/weights --blur-method pixelate --pixel-size-ratio=0.2
+```
+
+The method can be changed to a gaussian blur with `--blur-method gaussian`.
+The parameters for the gaussian blurring can be changed as well. For this the parameter `gaussian-kernel` is used.
 It consists of three values: The size of the gaussian kernel used for blurring, it's standard deviation and the size
 of another kernel that is used to make the transition between blurred and non-blurred regions smoother.
 Example usage:
 
 ```bash
-PYTHONPATH=$PYTHONPATH:. python anonymize.py --input /path/to/input_folder --image-output /path/to/output_folder --weights /path/to/store/weights --obfuscation-kernel="65,3,19"
+PYTHONPATH=$PYTHONPATH:. python anonymize.py --input /path/to/input_folder --image-output /path/to/output_folder --weights /path/to/store/weights --blur-method gaussian --gaussian-kernel="65,3,19"
 ```
 
 ## Attributions

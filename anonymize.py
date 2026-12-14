@@ -51,16 +51,24 @@ def parse_args():
     parser.add_argument('--write-detections', dest='write_detections', action='store_true')
     parser.add_argument('--no-write-detections', dest='write_detections', action='store_false')
     parser.set_defaults(write_detections=True)
-    parser.add_argument('--obfuscation-kernel', required=False, default='21,2,9',
+    parser.add_argument('--blur-method', required=False, default='pixelate',
+                        choices=['pixelate', 'gaussian'],
+                        help='Use gaussian or pixelate blurring')
+    parser.add_argument('--gaussian-kernel', required=False, default='21,2,9',
                         metavar='kernel_size,sigma,box_kernel_size',
-                        help='This parameter is used to change the way the blurring is done. '
-                             'For blurring a gaussian kernel is used. The default size of the kernel is 21 pixels '
+                        help='This parameter is used to change the way the gaussian blurring is done. '
+                             'The default size of the kernel is 21 pixels '
                              'and the default value for the standard deviation of the distribution is 2. '
                              'Higher values of the first parameter lead to slower transitions while blurring and '
                              'larger values of the second parameter lead to sharper edges and less blurring. '
                              'To make the transition from blurred areas to the non-blurred image smoother another '
                              'kernel is used which has a default size of 9. Larger values lead to a smoother '
                              'transition. Both kernel sizes must be odd numbers.')
+    parser.add_argument('--pixel-size-ratio', required=False, type=float, default=0.1,
+                        metavar='0.1',
+                        help='This parameter is used to change the way the pixelated blurring is done. '
+                             'The ratio of the pixel size to the largest dimension of the bounding box. '
+                             'A higher value results in a larger pixel size and more anonymization.')
     args = parser.parse_args()
 
     print(f'input: {args.input}')
@@ -70,18 +78,21 @@ def parse_args():
     print(f'face-threshold: {args.face_threshold}')
     print(f'plate-threshold: {args.plate_threshold}')
     print(f'write-detections: {args.write_detections}')
-    print(f'obfuscation-kernel: {args.obfuscation_kernel}')
+    print(f'blur-method: {args.blur_method}')
+    print(f'gaussian-kernel: {args.gaussian_kernel}')
+    print(f'pixel-size-ratio: {args.pixel_size_ratio}')
     print()
 
     return args
 
 
 def main(input_path, image_output_path, weights_path, image_extensions, face_threshold, plate_threshold,
-         write_json, obfuscation_parameters):
+         write_json, blur_method, gaussian_parameters, pixel_size_ratio):
     download_weights(download_directory=weights_path)
 
-    kernel_size, sigma, box_kernel_size = obfuscation_parameters.split(',')
-    obfuscator = Obfuscator(kernel_size=int(kernel_size), sigma=float(sigma), box_kernel_size=int(box_kernel_size))
+    kernel_size, sigma, box_kernel_size = gaussian_parameters.split(',')
+    obfuscator = Obfuscator(kernel_size=int(kernel_size), sigma=float(sigma), box_kernel_size=int(box_kernel_size),
+                            blur_method=blur_method, pixel_size_ratio=float(pixel_size_ratio))
     detectors = {
         'face': Detector(kind='face', weights_path=get_weights_path(weights_path, kind='face')),
         'plate': Detector(kind='plate', weights_path=get_weights_path(weights_path, kind='plate'))
@@ -101,4 +112,5 @@ if __name__ == '__main__':
     main(input_path=args.input, image_output_path=args.image_output, weights_path=args.weights,
          image_extensions=args.image_extensions,
          face_threshold=args.face_threshold, plate_threshold=args.plate_threshold,
-         write_json=args.write_detections, obfuscation_parameters=args.obfuscation_kernel)
+         write_json=args.write_detections, blur_method=args.blur_method,
+         gaussian_parameters=args.gaussian_kernel, pixel_size_ratio=args.pixel_size_ratio)
