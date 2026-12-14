@@ -1,35 +1,30 @@
-___
+# Anonymizer (TensorFlow 2 fork)
 
-⚠️  **ARCHIVED REPOSITORY** ⚠️   
+This repository is a fork of [understand-ai/anonymizer](https://github.com/understand-ai/anonymizer), which has been
+archived by its authors and is no longer maintained.
+It ports the code to TensorFlow 2 and adds a per-bounding-box pixelation in addition to the original gaussian blur.
 
-**We decided to archive this repository to make it read-only and indicate that it's no longer actively maintained.**
-___
-
-# understand.ai Anonymizer [ARCHIVED]
-
-To improve privacy and make it easier for companies to comply with GDPR, we at [understand.ai](https://understand.ai/) decided to open-source our anonymization software and weights for a model trained on our in-house datasets for faces and license plates.
-The model is trained with the [Tensorflow Object Detection API](https://github.com/tensorflow/models/tree/master/research/object_detection) to make it easy for everyone to use these weights in their projects.
-
-Our anonymizer is used for projects with some of Germany's largest car manufacturers and suppliers,
-but we are sure there are many more applications.  
+The anonymizer detects faces and license plates in images and blurs or pixelates them, to improve privacy and make it
+easier to comply with GDPR. The detection models and their weights were trained and released by
+[understand.ai](https://understand.ai/) on their in-house datasets, with the
+[Tensorflow Object Detection API](https://github.com/tensorflow/models/tree/master/research/object_detection).
 
 ## Disclaimer
 
-Please note that the version here is not identical to the anonymizer we use in customer projects. This model is an early version in terms of quality and speed. The code is written for easy-of-use instead of speed.  
-For this reason, no multiprocessing code or batched detection and blurring are used in this repository.
+As stated by the original authors, this model is an early version in terms of quality and speed, and the code is
+written for ease of use instead of speed: no multiprocessing or batched detection is used.
 
-This version of our anonymizer is trained to detect faces and license plates in images recorded with sensors 
-typically used in autonomous vehicles. It will not work on low-quality or grayscale images and will also not work on 
-fish-eye or other extreme camera configurations.
+The model is trained to detect faces and license plates in images recorded with sensors typically used in autonomous
+vehicles. It will not work on low-quality or grayscale images and will also not work on fish-eye or other extreme
+camera configurations.
 
 
-## Examples
+## Example
 
-![License Plate Example Raw](images/coco02.jpg?raw=true "Title")
-![License Plate Anonymized](images/coco02_anonymized.jpg?raw=true "Title")
+Original image and the result with the default pixelation (`--blur-method pixelate`):
 
-![Face Example Raw](images/coco01.jpg?raw=true "Title")
-![Face Example Anonymized](images/coco01_anonymized.jpg?raw=true "Title")
+![License Plate Example Raw](images/coco02.jpg?raw=true "Original")
+![License Plate Example Pixelated](images/coco02_anonymized.jpg?raw=true "Pixelated")
 
 
 ## Changelog of this fork
@@ -57,7 +52,7 @@ The sequence of commands to do all this is
 python -m venv ~/.virtualenvs/anonymizer
 source ~/.virtualenvs/anonymizer/bin/activate
 
-git clone https://github.com/understand-ai/anonymizer
+git clone https://github.com/madebyla/anonymizer
 cd anonymizer
 
 pip install --upgrade pip
@@ -139,5 +134,5 @@ PYTHONPATH=$PYTHONPATH:. python anonymize.py --input /path/to/input_folder --ima
 ## Attributions
 
 An image for one of the test cases was taken from the COCO dataset.  
-The pictures in this README are under an [Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/legalcode) license.
+The pictures of the original README are under an [Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/legalcode) license.
 You can find the pictures [here](http://farm4.staticflickr.com/3081/2289618559_2daf30a365_z.jpg) and [here](http://farm8.staticflickr.com/7062/6802736606_ed325d0452_z.jpg).
