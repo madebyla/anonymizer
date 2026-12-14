@@ -15,16 +15,21 @@ def get_weights_path(base_path, kind, version='1.0.0'):
     return str(Path(base_path) / f'weights_{kind}_v{version}.pb')
 
 
-def _download_single_model_weights(download_directory, kind, version):
-    file_id = WEIGHTS_GDRIVE_IDS[version][kind]
+def get_weights_url(kind, version='1.0.0'):
+    return f'https://drive.google.com/file/d/{WEIGHTS_GDRIVE_IDS[version][kind]}'
+
+
+def _check_single_model_weights(download_directory, kind, version):
     weights_path = get_weights_path(base_path=download_directory, kind=kind, version=version)
     if Path(weights_path).exists():
         return
-    
-    print("Automatic download from google has been disable, go to gitlab artifact to download the weights")
-    raise FileExistsError
+
+    raise FileNotFoundError(
+        f'Missing {kind} weights "{weights_path}". Automatic download has been removed: '
+        f'download the file manually from {get_weights_url(kind, version)} and place it in "{download_directory}".')
 
 
 def download_weights(download_directory, version='1.0.0'):
+    """Checks that the weights are present in download_directory (they must be downloaded manually)."""
     for kind in ['face', 'plate']:
-        _download_single_model_weights(download_directory=download_directory, kind=kind, version=version)
+        _check_single_model_weights(download_directory=download_directory, kind=kind, version=version)

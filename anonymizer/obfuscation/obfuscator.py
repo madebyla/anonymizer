@@ -92,7 +92,7 @@ class Obfuscator:
                                      trainable=False, validate_shape=True)
 
             # Use reflection padding in conjunction with convolutions without padding (no border effects)
-            pad = (self.kernel_size - 1) / 2
+            pad = int((self.kernel_size - 1) / 2)
             paddings = np.array([[0, 0], [pad, pad], [pad, pad], [0, 0]])
             img = tf.pad(image, paddings=paddings, mode='REFLECT')
             blurred_image = tf.nn.depthwise_conv2d_native(input=img, filter=W_blur, strides=[1, 1, 1, 1],
