@@ -67,7 +67,7 @@ def parse_args():
     parser.add_argument('--pixel-size-ratio', required=False, type=float, default=0.1,
                         metavar='0.1',
                         help='This parameter is used to change the way the pixelated blurring is done. '
-                             'The ratio of the pixel size to the largest dimension of the bounding box. '
+                             'The ratio of the pixel size to the smallest dimension of the bounding box. '
                              'A higher value results in a larger pixel size and more anonymization.')
     args = parser.parse_args()
 

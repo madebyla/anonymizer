@@ -11,7 +11,7 @@ from anonymizer.obfuscation.helpers import kernel_initializer, bilinear_filter, 
 class Obfuscator:
     """ This class is used to blur box regions within an image with gaussian blurring. """
     def __init__(self, kernel_size=21, sigma=2, channels=3, box_kernel_size=9, smooth_boxes=True,
-                 blur_method='gaussian', pixel_size_ratio=0.1):
+                 blur_method='pixelate', pixel_size_ratio=0.1, min_pixel_size=8):
         """
         :param kernel_size: Size of the blurring kernel.
         :param sigma: standard deviation of the blurring kernel. Higher values lead to sharper edges, less blurring.
@@ -22,8 +22,9 @@ class Obfuscator:
             the bounding box borders.
         :param smooth_boxes: Flag defining if bounding box masks borders should be smoothed.
         :param blur_method: The method to use for blurring. Can be either "gaussian" or "pixelate".
-        :param pixel_size_ratio: The ratio of the pixel size to the largest dimension of the bounding box.
-            A higher value results in a larger pixel size and more anonymization.
+        :param pixel_size_ratio: Only used for pixelation. The ratio of the pixel size to the smallest dimension of
+            the bounding box. A higher value results in a larger pixel size and more anonymization.
+        :param min_pixel_size: Only used for pixelation. Minimum pixel (block) size in image pixels.
         """
         # Kernel must be uneven because of a simplified padding scheme
         assert kernel_size % 2 == 1
@@ -35,6 +36,7 @@ class Obfuscator:
         self.smooth_boxes = smooth_boxes
         self.blur_method = blur_method
         self.pixel_size_ratio = pixel_size_ratio
+        self.min_pixel_size = min_pixel_size
 
         # create internal kernels (3D kernels with the channels in the last dimension)
         kernel = self._gaussian_kernel(kernel_size=self.kernel_size, sigma=self.sigma)  # kernel for blurring
@@ -76,7 +78,7 @@ class Obfuscator:
         with tf.variable_scope('gaussian_blurring'):
             image = tf.placeholder(dtype=tf.float32, shape=[None, None, None, self.channels], name='x_input')
             mask = tf.placeholder(dtype=tf.float32, shape=[None, None, None, 1], name='x_input')
-            bboxes = tf.placeholder(dtype=tf.int32, shape=[None, 4], name='x_input')
+            bboxes = tf.placeholder(dtype=tf.int32, shape=[None, 4], name='bboxes_input')
 
             # ---- mean smoothing
             if self.smooth_boxes:
@@ -118,7 +120,7 @@ class Obfuscator:
 
                     # Compute block size (per bbox)
                     block_size = tf.maximum(
-                        8,
+                        self.min_pixel_size,
                         tf.cast(tf.round(tf.cast(tf.minimum(bbox_height, bbox_width), tf.float32) *
                                          self.pixel_size_ratio), tf.int32))
 
@@ -209,10 +211,15 @@ class Obfuscator:
         # assert isinstance(bboxes, np.ndarray) and len(bboxes.shape) == 3 and bboxes.shape[-1] == 4
         bbox_masks = self._get_all_masks(bboxes=bboxes, images=images)
 
-        anonymized_image = self.sess.run(fetches=self.anonymized_image,
-                                         feed_dict={self.image: images, self.mask: bbox_masks,
-                                                    self.bboxes: bboxes[0]})
-        return anonymized_image
+        # The pixelation graph takes the boxes of a single image, so the batch is processed image by image
+        anonymized_images = []
+        for n in range(images.shape[0]):
+            image_boxes = np.asarray(bboxes[n], dtype=np.int32).reshape((-1, 4))
+            anonymized_images.append(self.sess.run(fetches=self.anonymized_image,
+                                                   feed_dict={self.image: images[n:n + 1],
+                                                              self.mask: bbox_masks[n:n + 1],
+                                                              self.bboxes: image_boxes}))
+        return np.concatenate(anonymized_images, axis=0)
 
     def obfuscate(self, image, boxes):
         """

@@ -46,7 +46,6 @@ fish-eye or other extreme camera configurations.
 
 #### Known limitations
 - A per-bounding-box Gaussian blur, analogous to the pixelation method, is not implemented yet.
-- Pixelation is applied to images one at a time (batch size 1).
 
 
 ## Installation
@@ -120,7 +119,7 @@ PYTHONPATH=$PYTHONPATH:. python anonymize.py --input /path/to/input_folder --ima
 ```
 
 The default blurring method is a pixelation proportional to the bounding box size. Its parameter is
-`pixel-size-ratio`: the ratio of the pixel size to the bounding box size. A higher value results in a larger pixel
+`pixel-size-ratio`: the ratio of the pixel size to the smallest side of the bounding box (minimum 8 pixels). A higher value results in a larger pixel
 size and more anonymization. Example:
 
 ```bash
