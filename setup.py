@@ -8,15 +8,12 @@ setup(name='uai-anonymizer',
       packages=find_packages(exclude=['test', 'test.*']),
 
       install_requires=[
-          'pytest>=3.9.1',
-          'flake8>=3.5.0',
-          'numpy>=1.15.2',
-          'tensorflow-gpu>=1.11.0',
-          'scipy>=1.1.0',
-          'Pillow>=5.3.0',
-          'requests>=2.20.0',
-          'googledrivedownloader>=0.3',
-          'tqdm>=4.28.0',
+          'numpy>=2.2.5',
+          'tensorflow>=2.20.0',
+          'scipy>=1.16.0',
+          'Pillow>=11.3.0',
+          'requests>=2.32.5',
+          'tqdm>=4.67.1',
       ],
 
       dependency_links=[

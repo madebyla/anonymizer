@@ -1,4 +1,7 @@
+from pathlib import Path
+
 import numpy as np
+import pytest
 from PIL import Image
 
 from anonymizer.utils import Box
@@ -19,10 +22,13 @@ def load_np_image(image_path):
 
 class TestDetector:
     @staticmethod
-    def test_it_detects_obvious_faces(tmp_path):
-        weights_directory = tmp_path / 'weights'
+    def test_it_detects_obvious_faces():
+        weights_directory = Path('./weights')
         face_weights_path = get_weights_path(weights_directory, kind='face')
-        download_weights(weights_directory)
+        try:
+            download_weights(weights_directory)
+        except FileNotFoundError as e:
+            pytest.skip(str(e))
 
         detector = Detector(kind='face', weights_path=face_weights_path)
         np_image = load_np_image('./test/detection/face_test_image.jpg')
